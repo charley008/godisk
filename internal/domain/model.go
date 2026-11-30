@@ -29,12 +29,14 @@ type Disk struct {
 	Number                         int
 	Capacity                       uint64
 	RotationRate                   uint16 // 0 unknown, 1 non-rotating, otherwise RPM.
+	USBBridge                      string
 	Details                        DeviceDetails
 	Issue                          string
 }
 
 type DeviceDetails struct {
 	Serial                          string `json:"-"`
+	Firmware                        string `json:",omitempty"`
 	Standard, CurrentLink, MaxLink  string
 	SMART, TRIM, VolatileWriteCache bool
 }

@@ -9,12 +9,16 @@ import (
 )
 
 func NVMeIdentifyController(page []byte) domain.DeviceDetails {
-	if len(page) != 4096 || binary.LittleEndian.Uint16(page) == 0 {
+	if len(page) != 4096 {
+		return domain.DeviceDetails{}
+	}
+	if vendor := binary.LittleEndian.Uint16(page); vendor == 0 || vendor == 0xffff {
 		return domain.DeviceDetails{}
 	}
 	version := binary.LittleEndian.Uint32(page[80:84])
 	details := domain.DeviceDetails{
 		Serial:             identifyText(page[4:24]),
+		Firmware:           identifyText(page[64:72]),
 		SMART:              true,
 		TRIM:               page[520]&0x04 != 0,
 		VolatileWriteCache: page[525]&0x01 != 0,
@@ -33,11 +37,7 @@ func ATAIdentifyDevice(page []byte) domain.DeviceDetails {
 		return domain.DeviceDetails{}
 	}
 	word := func(i int) uint16 { return binary.LittleEndian.Uint16(page[i*2:]) }
-	var serial [20]byte
-	for i := 0; i < len(serial); i += 2 {
-		serial[i], serial[i+1] = page[20+i+1], page[20+i]
-	}
-	details := domain.DeviceDetails{Serial: identifyText(serial[:])}
+	details := domain.DeviceDetails{Serial: ataIdentifyText(page[20:40]), Firmware: ataIdentifyText(page[46:54])}
 	if supported := word(82); supported != 0xffff {
 		details.SMART = supported&1 != 0
 		details.VolatileWriteCache = supported&(1<<5) != 0
@@ -75,6 +75,14 @@ func ATAIdentifyDevice(page []byte) domain.DeviceDetails {
 		details.CurrentLink = sataLink(int(status>>1) & 7)
 	}
 	return details
+}
+
+func ataIdentifyText(raw []byte) string {
+	var text [20]byte // The longest field decoded here is the ATA serial number.
+	for i := 0; i < len(raw); i += 2 {
+		text[i], text[i+1] = raw[i+1], raw[i]
+	}
+	return identifyText(text[:len(raw)])
 }
 
 func sataLink(generation int) string {

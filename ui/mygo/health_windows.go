@@ -141,18 +141,31 @@ func (d *desktop) healthSummary(c *ui.Context, disk domain.Disk, report domain.H
 		disk = domain.Disk{}
 	}
 	details := disk.Details
+	usbDrive := disk.Bus == "USB" && (report.Protocol == "NVMe" || report.Protocol == "ATA")
+	if usbDrive {
+		details = domain.DeviceDetails{}
+	}
 	if report.Details != nil {
 		details = *report.Details
-		if details.Serial == "" {
+		if details.Serial == "" && !usbDrive {
 			details.Serial = disk.Details.Serial
 		}
 	}
 	panel(c).Shrink(0).Role(ui.RoleTable).Label("磁盘摘要").Children(func() {
 		if !d.offline {
+			bus, firmware := disk.Bus, disk.Firmware
+			if usbDrive {
+				protocol := report.Protocol
+				if protocol == "ATA" {
+					protocol = "SATA"
+				}
+				bus = "USB (" + protocol + ")"
+				firmware = details.Firmware
+			}
 			summaryRow(c.Key("device"), []summaryField{
-				{label: "接口 / 容量", value: disk.Bus + " / " + diskCapacity(disk.Capacity)},
+				{label: "接口 / 容量", value: bus + " / " + diskCapacity(disk.Capacity)},
 				{label: "驱动器号", value: d.diskVolumes(disk)},
-				{label: "固件", value: disk.Firmware},
+				{label: "固件", value: firmware},
 			}, c.Theme().Text)
 			ui.Divider(c)
 			serial := summaryField{label: "序列号", value: maskedSerial(details.Serial, d.revealSerial)}

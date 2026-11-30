@@ -15,8 +15,7 @@ try {
     $manifest = Get-Content -Raw -LiteralPath 'mygo.json' | ConvertFrom-Json
     $output = Join-Path (Get-Location).Path "build/release-$($manifest.version)"
     $env:MYGO_LDFLAGS = "$originalLDFlags -X goDisk/internal/benchmark.engineHash=$engineHash".Trim()
-    go tool mygo build -platform windows/amd64 -skip-installer -o $output
-    if ($LASTEXITCODE -ne 0) { throw "MyGo build failed ($LASTEXITCODE)" }
+    & (Join-Path $PSScriptRoot 'build-windows.ps1') -OutputDirectory $output
 
     $build = (Resolve-Path (Join-Path $output 'windows-amd64')).Path
     $bundledEngine = New-Item -ItemType Directory -Path (Join-Path $build 'diskspd') -Force
@@ -44,7 +43,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "Unable to read GOROOT ($LASTEXITCODE)" }
     @('', '=== Go standard library / LICENSE ===', '', (Get-Content -LiteralPath (Join-Path $goRoot 'LICENSE') -Raw)) |
         Add-Content -LiteralPath $noticeFile -Encoding utf8
-    Copy-Item -LiteralPath 'docs/PREVIEW.md' -Destination (Join-Path $build 'README.md')
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'portable-readme.md') -Destination (Join-Path $build 'README.md')
     New-Item -ItemType Directory -Path 'dist' -Force | Out-Null
     $archive = Join-Path (Resolve-Path 'dist').Path "goDisk-$($manifest.version)-windows-x64.zip"
     $paths = @('goDisk.exe', 'README.md', 'THIRD_PARTY_NOTICES.txt', 'diskspd') |

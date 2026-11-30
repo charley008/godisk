@@ -11,10 +11,11 @@ func TestNVMeIdentifyDetails(t *testing.T) {
 	page := make([]byte, 4096)
 	binary.LittleEndian.PutUint16(page, 0x144d)
 	copy(page[4:24], "EXAMPLEDEVICE0123   ")
+	copy(page[64:72], "1.23    ")
 	binary.LittleEndian.PutUint32(page[80:], 0x00010300)
 	page[520], page[525] = 4, 1
 	details := NVMeIdentifyController(page)
-	if details.Serial != "EXAMPLEDEVICE0123" || details.Standard != "NVMe 1.3" ||
+	if details.Serial != "EXAMPLEDEVICE0123" || details.Firmware != "1.23" || details.Standard != "NVMe 1.3" ||
 		!details.SMART || !details.TRIM || !details.VolatileWriteCache {
 		t.Fatalf("invalid identify details: %+v", details)
 	}

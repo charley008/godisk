@@ -12,3 +12,5 @@ goDisk 源于把两件常用的事放进同一个 Windows 窗口的需求。一�
 - **Microsoft DiskSpd** 是实际执行测试的引擎。goDisk 负责准备测试文件、管理任务和读取 XML 结果。 [Microsoft DiskSpd](https://github.com/microsoft/diskspd)
 
 [下载 Windows x64 便携版](https://github.com/charley008/godisk/releases/latest)
+
+健康采集覆盖直连 NVMe、直连 SATA/ATA、支持 SAT 的 USB 转 SATA 硬盘盒，以及使用常见 Realtek、ASMedia 和 JMicron 桥接芯片的 USB 转 NVMe 硬盘盒。USB SMART 取决于硬盘盒固件是否开放透传。Windows 版启动时要求管理员权限。 [便携版使用说明](scripts/portable-readme.md)

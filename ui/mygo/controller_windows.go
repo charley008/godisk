@@ -161,7 +161,8 @@ func (d *desktop) readSummaries(selected, skip string, disks []domain.Disk) {
 		if d.ctx.Err() != nil {
 			return
 		}
-		if disk.ID == skip || (disk.Bus != "NVMe" && disk.ID != selected) {
+		autoRead := disk.Bus == "NVMe" || (disk.Bus == "USB" && disk.Capacity != 0)
+		if disk.ID == skip || (!autoRead && disk.ID != selected) {
 			continue
 		}
 		report := d.app.ReadHealth(d.ctx, disk)

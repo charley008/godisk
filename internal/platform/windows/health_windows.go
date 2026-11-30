@@ -20,6 +20,8 @@ func ReadHealth(ctx context.Context, disk domain.Disk) domain.Health {
 		report, err = readNVMe(disk)
 	case "ATA", "SATA":
 		report, err = readATA(ctx, disk)
+	case "USB":
+		report, err = readUSBHealth(ctx, disk)
 	default:
 		err = fmt.Errorf("该总线的 SMART 采集尚未支持 (%s)", disk.Bus)
 	}
@@ -84,30 +86,43 @@ func protocolPage(h win.Handle, property, transport, dataType, request, pageSize
 }
 
 func readATA(ctx context.Context, disk domain.Disk) (domain.Health, error) {
-	report := domain.Health{Protocol: "ATA", State: "未知"}
 	h, err := open(disk.Path, win.GENERIC_READ|win.GENERIC_WRITE, shareDisk, 0)
 	if err != nil {
-		return report, fmt.Errorf("打开 SATA 透传句柄: %w", err)
+		return domain.Health{Protocol: "ATA"}, fmt.Errorf("打开 SATA 透传句柄: %w", err)
 	}
 	defer win.CloseHandle(h)
+	var identify []byte
 	if disk.RotationRate == 0 {
-		if identify, _, err := ataTask(h, [7]byte{0, 0, 0, 0, 0, 0xa0, 0xec}, true); err == nil {
-			report.RotationRate = protocol.ATARotationRate(identify)
-			details := protocol.ATAIdentifyDevice(identify)
-			report.Details = &details
-		}
+		identify, _, _ = ataTask(h, [7]byte{0, 0, 0, 0, 0, 0xa0, 0xec}, true)
+	}
+	return collectATA(ctx, identify, func(task [7]byte, dataIn bool) ([]byte, uint16, error) {
+		return ataTask(h, task, dataIn)
+	})
+}
+
+type ataCommand func(task [7]byte, dataIn bool) ([]byte, uint16, error)
+
+func collectATA(ctx context.Context, identify []byte, command ataCommand) (domain.Health, error) {
+	report := domain.Health{Protocol: "ATA", State: "未知"}
+	if len(identify) != 0 {
+		report.RotationRate = protocol.ATARotationRate(identify)
+		details := protocol.ATAIdentifyDevice(identify)
+		report.Details = &details
+	}
+	smart := func(feature byte, dataIn bool) ([]byte, uint16, error) {
+		return command([7]byte{feature, 1, 0, 0x4f, 0xc2, 0xa0, 0xb0}, dataIn)
 	}
 	if err := ctx.Err(); err != nil {
 		return report, err
 	}
-	data, _, err := ataSMART(h, 0xd0, true)
+	data, _, err := smart(0xd0, true)
 	if err != nil {
 		return report, fmt.Errorf("SMART READ DATA: %w", err)
 	}
 	if err := ctx.Err(); err != nil {
 		return report, err
 	}
-	thresholds, _, thresholdErr := ataSMART(h, 0xd1, true)
+	thresholds, _, thresholdErr := smart(0xd1, true)
 	report.Metrics, err = protocol.ATA(data, thresholds)
 	if err != nil {
 		return report, err
@@ -118,7 +133,7 @@ func readATA(ctx context.Context, disk domain.Disk) (domain.Health, error) {
 	if err := ctx.Err(); err != nil {
 		return report, err
 	}
-	_, status, err := ataSMART(h, 0xda, false)
+	_, status, err := smart(0xda, false)
 	switch {
 	case err != nil:
 		report.Issue = errors.Join(optionalError(report.Issue), fmt.Errorf("SMART RETURN STATUS: %w", err)).Error()
@@ -137,10 +152,6 @@ func optionalError(value string) error {
 		return nil
 	}
 	return errors.New(value)
-}
-
-func ataSMART(h win.Handle, feature byte, dataIn bool) ([]byte, uint16, error) {
-	return ataTask(h, [7]byte{feature, 1, 0, 0x4f, 0xc2, 0xa0, 0xb0}, dataIn)
 }
 
 func ataTask(h win.Handle, task [7]byte, dataIn bool) ([]byte, uint16, error) {

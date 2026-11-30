@@ -159,6 +159,8 @@ func describe(path string, instance uint32) domain.Disk {
 			disk.RotationRate = protocol.ATARotationRate(identify)
 			disk.Details = protocol.ATAIdentifyDevice(identify)
 		}
+	case "USB":
+		disk.USBBridge = usbBridge(instance)
 	}
 	if serial := descriptorText(buf, 24); serial != "" {
 		disk.ID = identity(strings.Join([]string{disk.Bus, disk.Model, serial, fmt.Sprint(disk.Capacity)}, "\x00"))
